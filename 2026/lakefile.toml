@@ -1,0 +1,15 @@
+name = "aoc2026"
+version = "0.1.0"
+defaultTargets = ["aoc2026"]
+
+[[lean_lib]]
+name = "Aoc2026"
+
+[[require]]
+name = "leanhttp"
+git = "https://github.com/theoriclabs/leanhttp"
+rev = "v0.8.0"
+
+[[lean_exe]]
+name = "aoc2026"
+root = "Main"
