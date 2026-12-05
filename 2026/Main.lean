@@ -1,16 +1,23 @@
 import Aoc2026
 
 abbrev ChallengeResult := Except String (String × String)
-abbrev ChallengeFn := String -> ChallengeResult
+abbrev ChallengeFn := String → ChallengeResult
 
-def placeholder1 (_input: String): ChallengeResult := .ok ("123", "456")
-def placeholder2 (_input: String): ChallengeResult := .error "She shot me"
+def padZero (n width: Nat): String :=
+  let s := toString n
+  String.ofList (List.replicate (width - s.length) '0') ++ s
+
+-- Format a number with decimals, to format x...x.y...y with n ys
+-- call `formatDecimal x...xy...y n`
+def formatDecimal (n places: Nat) :=
+  let div := 10 ^ places
+  s!"{n / div}.{padZero (n % div) places}"
 
 def formatDuration (nanos: Nat): String :=
-  if nanos < 1_000 then s!"{nanos} ns"
-  else if nanos < 1_000_000 then s!"{nanos / 1_000} µs"
-  else if nanos < 1_000_000_000 then s!"{nanos / 1_000_000} ms"
-  else s!"{nanos / 1_000_000_000} s"
+  if nanos < 500 then s!"{nanos} ns"
+  else if nanos < 500_000 then s!"{formatDecimal (nanos / 100) 1} µs"
+  else if nanos < 500_000_000 then s!"{formatDecimal (nanos / 100_000) 1} ms"
+  else s!"{formatDecimal (nanos / 100_000_000) 1} s"
 
 def dayCount := 12
 -- Target runtime for each day, in nanos
@@ -29,40 +36,40 @@ structure ChallengeRun where
 
 def runDay (ctx: Aoc) (day: Nat) (fn: ChallengeFn): IO ChallengeRun := do
   let input ← ctx.getInput day
-  let t_start ← IO.monoNanosNow
+  let tStart ← IO.monoNanosNow
   let result := fn input
-  let t_end ← IO.monoNanosNow 
-  return { day, result, duration := t_end - t_start }
+  let tEnd ← IO.monoNanosNow 
+  return { day, result, duration := tEnd - tStart }
 
-def displayRun (run: ChallengeRun) := 
+def displayRun (run: ChallengeRun): IO Unit := do
   match run.result with
-  | .ok (part1, part2) => do
+  | .ok (part1, part2) =>
     IO.println s!"[Day {run.day}]"
     IO.println s!"  Part1: {part1}"
-    if part2 != "" then 
+    unless part2.isEmpty do 
       IO.println s!"  Part2: {part2}"
-  | .error e => do
+  | .error e =>
     IO.println s!"\x1b[91m[Day {run.day}]"
     IO.println s!"  Failed with error: {e}\x1b[0m"
 
-def displayResults (runs: List ChallengeRun) (total_runtime: Nat): IO Unit := do
-  let sum_runtime := runs.map (·.duration) |>.sum 
+def displayResults (runs: List ChallengeRun) (totalRuntime: Nat): IO Unit := do
+  let sumRuntime := runs.map (·.duration) |>.sum 
   IO.println "AOC 2026:\n"
   runs.forM displayRun
   IO.println "\nTimings\n"
   for run in runs do
     IO.println s!"  Day {run.day}: {formatColoredDuration run.duration target}"
-  IO.println s!"\nSum: {formatColoredDuration sum_runtime targetSum} (sum of individual runtimes)"
-  IO.println s!"Total: {formatDuration total_runtime} (total runtime, IO included)"
+  IO.println s!"\nSum: {formatColoredDuration sumRuntime targetSum} (sum of individual runtimes)"
+  IO.println s!"Total: {formatDuration totalRuntime} (total runtime, IO included)"
   IO.println s!"\nDone"
 
 def getToken: IO String :=
   (IO.FS.readFile "../session") <&> (·.trimAscii.copy)
 
 def main : IO Unit := do
-  let t_start ← IO.monoNanosNow
+  let tStart ← IO.monoNanosNow
   let token ← getToken
-  let ctx ← (Aoc.init token).run >>= IO.ofExcept 
-  let runs ← challenges.mapM (λ (day, run) => runDay ctx day run)
-  let t_end ← IO.monoNanosNow 
-  displayResults runs (t_end - t_start)
+  let ctx ← Aoc.init token
+  let runs ← challenges.mapM (fun (day, run) => runDay ctx day run)
+  let tEnd ← IO.monoNanosNow 
+  displayResults runs (tEnd - tStart)

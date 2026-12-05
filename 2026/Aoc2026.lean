@@ -9,13 +9,13 @@ structure Aoc where
 
 namespace Aoc
 
-def init (token_str: String) : ExceptT Error IO Aoc := do
-  let ses <- Session.new
-  return { token := token_str, session := ses }
+def init (tokenStr: String) : IO Aoc := do
+  let ses <- Session.new >>= IO.ofExcept
+  return { token := tokenStr, session := ses }
 
 private def inputDir: System.FilePath := "inputs"
 
-private def inputPath (day: Nat) : System.FilePath := inputDir / day.repr
+private def inputPath (day: Nat) : System.FilePath := inputDir / (toString day)
 
 private def inputRequest (ctx: Aoc) (day: Nat) : Request :=
   Request.get uri!"https://adventofcode.com/2026/day"
@@ -26,10 +26,10 @@ private def inputRequest (ctx: Aoc) (day: Nat) : Request :=
 private def fetchInput (ctx: Aoc) (day: Nat) : IO String := do
   let res ← ctx.session.requestAs (ctx.inputRequest day)
   match res with
-  | .ok v _ => pure v
-  | .status res => throw $ IO.userError s!"Input request for day {day} returned with status {res.status}"
-  | .decode mes _ => throw $ IO.userError s!"Input for day {day} could not be decoded {mes}"
-  | .transport error => throw $ IO.userError s!"No response for input request for day {day}: {error}"
+  | .ok v _ => return v
+  | .status res => throw <| IO.userError s!"Input request for day {day} returned with status {res.status}"
+  | .decode mes _ => throw <| IO.userError s!"Input for day {day} could not be decoded {mes}"
+  | .transport error => throw <| IO.userError s!"No response for input request for day {day}: {error}"
 
 private def fetchAndSaveInput (ctx: Aoc) (day: Nat) : IO String := do
   let content ← ctx.fetchInput day
@@ -39,10 +39,9 @@ private def fetchAndSaveInput (ctx: Aoc) (day: Nat) : IO String := do
 
 def getInput (ctx: Aoc) (day: Nat) : IO String := do
   try
-    let content ← IO.FS.readFile (inputPath day)
-    return content
-  catch e => match e with
-  | IO.Error.noFileOrDirectory .. => ctx.fetchAndSaveInput day
-  | _ => throw e
+    IO.FS.readFile (inputPath day)
+  catch
+  | .noFileOrDirectory .. => ctx.fetchAndSaveInput day
+  | e => throw e
 
 end Aoc
