@@ -13,4 +13,6 @@ import Aoc2026.Challenges.Day12
 
 def challenges := [
   (1, Challenges.Day01),
+  (2, Challenges.Day02),
+  (3, Challenges.Day03),
 ]
